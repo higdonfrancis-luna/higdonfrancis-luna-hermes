@@ -219,7 +219,56 @@ export class MeetingBrain extends DurableObject {
         return event.call_id;
       }
     }
+    await this.logDiscoveryDebug(result);
     return null;
+  }
+
+  // TEMPORARY DIAGNOSTIC: shows what Recall's log lookup returns while the
+  // call ID isn't found. Remove once attachment is confirmed working.
+  async logDiscoveryDebug(result) {
+    const m = this.meeting;
+    m.debugPolls = (m.debugPolls || 0) + 1;
+    if (m.debugPolls !== 1 && m.debugPolls % 10 !== 0) return;
+    const summarize = (events) =>
+      (events || []).slice(0, 15).map((e) => ({
+        code: e?.code,
+        target: e?.target,
+        source: e?.source,
+        kind: e?.kind,
+        level: e?.level,
+        message: typeof e?.message === 'string' ? e.message.slice(0, 160) : undefined,
+        has_call_id: Boolean(e?.call_id),
+        bot_matches: e?.bot_id === m.botId,
+        keys: Object.keys(e || {}).slice(0, 25),
+      }));
+    let broad = null;
+    try {
+      broad = await this.recall('POST', 'logs', {
+        filters: { bot_id: { equals: [m.botId] } },
+        start_time: m.discoverFromMs,
+        end_time: Date.now(),
+        time_order: 'desc',
+        limit: 15,
+      });
+    } catch (e) {
+      broad = { error: e.message };
+    }
+    let status = null;
+    try {
+      const bot = await this.recall('GET', `bot/${m.botId}/`);
+      const changes = bot?.status_changes || [];
+      status = bot?.status?.code || changes[changes.length - 1]?.code;
+    } catch (e) {
+      status = 'error: ' + e.message;
+    }
+    log('discovery_debug', {
+      polls: m.debugPolls,
+      botStatus: status,
+      searchKeys: Object.keys(result || {}),
+      searchEvents: summarize(result?.events),
+      broadError: broad?.error,
+      broadEvents: summarize(broad?.events),
+    });
   }
 
   async connect(callId) {
