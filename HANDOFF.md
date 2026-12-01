@@ -44,16 +44,17 @@ Hermes v3 is live in production and was tested end to end on 2026-12-01:
 - After the call, `nooma-transcripts` emails a Claude-written recap to
   adam@nooma.engineering.
 
-**The missing piece:** the Chrome extension that shows the "Bring in Hermes"
-button in Meet. The old v1 extension's code was lost. Building v2 is the next
-task (spec below).
+**Chrome extension v2** (the "Bring in Hermes" button in Meet) is built in
+`chrome-extension/` on `phase2` and passed automated browser tests on
+2026-12-01. Next step: Adam's first live test in his NOOMA Chrome profile with
+the NOOMA key. See "Chrome extension v2" below.
 
 ---
 
 ## Architecture
 
 ```
-Chrome extension (to build)
+Chrome extension (chrome-extension/)
    |  POST /spawn  (Authorization: Bearer <API key>)
    v
 hermes-api  (Cloudflare Worker, this repo: hermes-api/)
@@ -80,6 +81,17 @@ MeetingBrain (Durable Object, hermes-api/src/brain.js), one per bot
 | `personas.js` | Persona prompts (`adam`, `nooma`) plus shared meeting rules |
 | `wake.js` | "Hermes" wake word and "Hermes, stop" matching |
 | `hermesTile.js` | Base64 JPEG shown as Hermes's video tile (source: `hermes-api/assets/hermes_tile.jpg`) |
+
+### Code map (`chrome-extension/`)
+
+Details in `chrome-extension/README.md`.
+
+| File | Purpose |
+|---|---|
+| `background.js` | Service worker: all `/spawn` and `/leave` calls, bot records per meeting, error codes |
+| `content.js` | Meet button and toasts (closed shadow root, re-injected if Meet removes it) |
+| `popup.html` / `.css` / `.js` | Persona picker: add, rename, delete, "Joins as" dropdown |
+| `icons.js` | Line icons shared by the button and popup |
 
 ### Deployed infrastructure (Cloudflare account `d1a509c436effca0b0181836b2473e9d`)
 
@@ -149,42 +161,47 @@ never stored in the repo.
 
 ---
 
-## Next task: Chrome extension v2 (approved spec)
+## Chrome extension v2 (built 2026-12-01)
 
-Build in a new top-level folder `chrome-extension/` in this repo.
+Built to the approved spec in `chrome-extension/` and committed to `phase2`.
+Adam installs it with "Load unpacked" in his NOOMA Chrome profile (signed in as
+adam@nooma.engineering); install and update steps are in
+`chrome-extension/README.md`. Chrome Web Store publishing is optional and later.
+No backend changes were needed.
 
-**Behavior**
-- Manifest V3. Content script on `https://meet.google.com/*`.
-- Show a **"Bring in Hermes"** button only on actual meeting pages (path matches
-  a meeting code like `abc-defg-hij`), not on the Meet landing page.
-- Clicking it calls `POST /spawn` with the current meeting URL (strip query
-  string) and the selected persona's key.
-- While Hermes is in, the button becomes **"Remove Hermes"**, which calls
-  `POST /leave` with the stored `bot_id`. Remember the bot ID per meeting so it
-  survives a page refresh (for example `chrome.storage.session` keyed by meeting code).
-- On-screen status toasts: "Hermes is on his way", "Admit Hermes from the lobby",
-  "Hermes left", and clear error messages (invalid key, network error).
-- Meet's DOM changes often: inject the button as a fixed-position element of
-  your own rather than inside Meet's toolbar, and re-inject if it disappears.
+- **Meet button:** a fixed pill at the top center, only on meeting pages
+  (`/abc-defg-hij`, also `/_meet/abc-defg-hij`), with the selected persona under
+  the label ("as NOOMA"). "Bring in Hermes" calls `POST /spawn` with the clean
+  meeting URL; "Remove Hermes" calls `POST /leave` with the remembered `bot_id`.
+- **Toasts:** "Hermes is on his way", then about 20 seconds later "Admit Hermes
+  from the lobby"; "Hermes left"; clear errors (invalid key, no connection,
+  25-second timeout, start failures with the server's message).
+- **Popup:** saved personas (friendly name plus masked key) with add, rename,
+  and delete, and a "Joins as" dropdown. Stored in `chrome.storage.sync`. To
+  change a key, delete the persona and add it again.
+- **Keys stay out of the Meet page:** the background service worker makes all
+  hermes-api calls. Bot records live in `chrome.storage.session` keyed by
+  meeting code and expire after 12 hours (recurring meetings reuse codes).
+- **Permissions:** `storage`, plus host permissions for `meet.google.com` and
+  `hermes-api.adam-d1a.workers.dev`. Nothing else. It always calls production hermes-api.
+- **Tested** in headless Chromium with Playwright: the unpacked extension on a
+  stand-in Meet page with a strict Google-style CSP and Trusted Types, with
+  hermes-api mocked through `context.route` (which also intercepts the service
+  worker's requests). The first live test is Adam's.
 
-**Popup (persona picker)**
-- A list of saved personas, each with a friendly name and an API key
-  (for example "NOOMA" and "Adobe/Matador"). Add, rename, and delete entries.
-- A dropdown chooses which persona joins. Persist everything in `chrome.storage.sync`.
-- Keys are masked in the UI after saving.
-- Designed so adding a future client Hermes (for example Matador) is just one more entry.
+---
 
-**Design:** black background, white text, purple `#7C3AED` accent, Inter font,
-clean SVG icon (no emojis), no shading or fills beyond the black background.
+## Next task: Matador persona (needs a plan and Adam's OK)
 
-**Permissions:** `storage`; host permissions for `https://meet.google.com/*` and
-`https://hermes-api.adam-d1a.workers.dev/*`. Nothing else.
+Adam wants a dedicated Matador Hermes for calls with Nick Cohen, once NOOMA
+Hermes works live through the extension.
 
-**Delivery:** commit to `phase2`, then give Adam a zip of `chrome-extension/` to
-install with "Load unpacked" in his NOOMA Chrome profile (signed in as
-adam@nooma.engineering). Chrome Web Store publishing is optional and later.
-
-**No backend changes are needed** for this task.
+- A `matador` persona brief in `hermes-api/src/personas.js`, focused on Matador
+  and the work with Nick, without the Adobe details in the `adam` persona.
+- A new API key in KV `HERMES_API_KEYS` mapped to `{ "persona": "matador", ... }`.
+- One more entry in the extension popup. No extension changes needed.
+- Stopgap until then: Adam's original key (the `adam` persona) already knows
+  Matador, the CallRail work, and Nick, but it also knows his Adobe role.
 
 ---
 
@@ -211,6 +228,14 @@ adam@nooma.engineering). Chrome Web Store publishing is optional and later.
 - Web search uses `gpt-6.2-astra`. Live searches took 8.7s and 16s before tuning;
   it now tries `minimal` reasoning effort first with automatic fallback to `low`.
   Check the `web_search` log lines for the new timings.
+- hermes-api has no status endpoint, so the extension can't tell when Hermes
+  leaves on his own ("Hermes, you can leave", or the meeting ends). The button
+  keeps saying "Remove Hermes" until clicked, which is harmless. A
+  `GET /status?bot_id=` endpoint would fix it.
+- There's no way to check an API key when it's saved without spawning a bot,
+  so a bad key only shows up on the first click.
+- Unpacked extensions tie saved personas to the folder's path. Moving the
+  extension folder loses them; update the files in place.
 
 ## Gotchas learned the hard way
 
@@ -225,3 +250,8 @@ adam@nooma.engineering). Chrome Web Store publishing is optional and later.
 - **Workspace meetings:** the bot sits in the lobby until admitted; the brain
   can only attach after that.
 - **Recall:** `automatic_audio_output` conflicts with `output_media`. Never send both.
+- **Extension updates:** Chrome doesn't inject content scripts into tabs that
+  were already open, so refresh Meet tabs after installing or reloading the
+  extension (between calls, since a refresh drops you from the call briefly).
+- **Testing the extension:** headless Playwright can't bring an unpacked
+  extension back after `chrome.runtime.reload()`, so check reloads by hand.

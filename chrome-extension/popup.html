@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hermes</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-mark" id="header-mark"></span>
+    <div>
+      <h1 class="wordmark">HERMES</h1>
+      <p class="tagline">AI meeting participant for Google Meet</p>
+    </div>
+  </header>
+
+  <section class="section">
+    <label class="section-label" for="persona-select">Joins as</label>
+    <div class="select-wrap">
+      <select class="input select" id="persona-select"></select>
+      <span class="select-chevron" id="select-chevron"></span>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="personas-label">
+    <h2 class="section-label" id="personas-label">Personas</h2>
+    <ul class="persona-list" id="persona-list"></ul>
+    <p class="empty" id="empty-state" hidden>No personas yet. Add one below to bring Hermes into a call.</p>
+  </section>
+
+  <section class="section" aria-labelledby="add-label">
+    <h2 class="section-label" id="add-label">Add a persona</h2>
+    <form class="add-form" id="add-form" autocomplete="off" novalidate>
+      <label class="field">
+        <span class="field-label">Name</span>
+        <input class="input" id="add-name" type="text" maxlength="40" placeholder="e.g. NOOMA or Matador" spellcheck="false">
+      </label>
+      <label class="field">
+        <span class="field-label">API key</span>
+        <input class="input masked" id="add-key" type="text" placeholder="Paste the key" spellcheck="false" autocapitalize="off">
+      </label>
+      <p class="message" id="add-error" role="alert" hidden></p>
+      <button class="button primary" type="submit">Add persona</button>
+    </form>
+  </section>
+
+  <footer class="footer" id="version"></footer>
+
+  <script src="icons.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

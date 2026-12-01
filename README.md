@@ -32,6 +32,13 @@ Each API key in the `HERMES_API_KEYS` KV namespace maps to a JSON config:
 
 Persona prompts live in `hermes-api/src/personas.js`.
 
+## Chrome extension
+
+`chrome-extension/` adds a **Bring in Hermes** button to Google Meet, plus a
+popup for saving personas (a name and its API key) and choosing which one
+joins. It's installed with "Load unpacked", not deployed by the workflow.
+Install and update steps: `chrome-extension/README.md`.
+
 ## Deploys
 
 GitHub Actions (`.github/workflows/deploy.yml`):
