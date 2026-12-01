@@ -40,7 +40,9 @@ jobs:
           accountId: d1a509c436effca0b0181836b2473e9d
           wranglerVersion: "4"
           workingDirectory: hermes-api
-          environment: ${{ github.ref_name == 'main' && '' || 'staging' }}
+          # Empty string targets the top-level (production) Worker. Written
+          # this way because GitHub expressions treat '' as false.
+          environment: ${{ github.ref_name != 'main' && 'staging' || '' }}
           secrets: |
             RECALL_API_KEY
             OPENAI_API_KEY
