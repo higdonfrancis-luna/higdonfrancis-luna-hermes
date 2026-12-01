@@ -1,13 +1,37 @@
-// hermes-api: Chrome extension backend (auth + Recall.ai bot spawn).
-// Mirrors the settings of the Worker deployed from the Cloudflare dashboard.
+// hermes-api: Chrome extension backend (auth + Recall.ai bot spawn) and the
+// MeetingBrain Durable Object that runs each meeting.
+//
+// Production: hermes-api          (deployed manually from main)
+// Staging:    hermes-api-staging  (deployed on every push to phase2)
 {
   "name": "hermes-api",
   "main": "src/index.js",
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
   "keep_vars": true,
+  "observability": { "enabled": true },
   "kv_namespaces": [
     { "binding": "HERMES_API_KEYS", "id": "1a141c5036154c459fdc789c5d27812b" }
-  ]
-  // Secrets (set by the deploy workflow, never committed): NOOMA_TOKEN, RECALL_API_KEY
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "MEETING_BRAIN", "class_name": "MeetingBrain" }]
+  },
+  "services": [{ "binding": "TRANSCRIPTS", "service": "nooma-transcripts" }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetingBrain"] }],
+  // Secrets (set by the deploy workflow, never committed):
+  //   NOOMA_TOKEN, RECALL_API_KEY, OPENAI_API_KEY
+
+  "env": {
+    "staging": {
+      "name": "hermes-api-staging",
+      "observability": { "enabled": true },
+      "kv_namespaces": [
+        { "binding": "HERMES_API_KEYS", "id": "1a141c5036154c459fdc789c5d27812b" }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "MEETING_BRAIN", "class_name": "MeetingBrain" }]
+      },
+      "services": [{ "binding": "TRANSCRIPTS", "service": "nooma-transcripts" }]
+    }
+  }
 }

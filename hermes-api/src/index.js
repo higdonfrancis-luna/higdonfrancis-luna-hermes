@@ -1,9 +1,16 @@
 /**
- * hermes-api v2 — removed automatic_audio_output (conflicts with output_media)
+ * hermes-api v3: Recall.ai streams meeting audio straight to OpenAI Realtime
+ * (no webpage in between). A MeetingBrain Durable Object per bot attaches to
+ * that OpenAI call to handle the wake word, tools, and transcripts.
  */
 
+import { buildSession, DEFAULT_REASONING_EFFORT } from './session.js';
+import { personaInstructions } from './personas.js';
+import { HERMES_TILE_JPEG_B64 } from './hermesTile.js';
+
+export { MeetingBrain } from './brain.js';
+
 const RECALL_API_BASE = 'https://us-west-2.recall.ai/api/v1';
-const NOOMA_AGENT_URL = 'https://nooma-agent.pages.dev';
 const BOT_DISPLAY_NAME = 'Hermes';
 
 const CORS_HEADERS = {
@@ -65,22 +72,24 @@ async function handleSpawn(request, env) {
   if (!meetingUrl) return json({ error: 'Missing meeting_url' }, 400);
 
   const meetingId = meetingUrl.replace(/\?.*$/, '').split('/').pop() || 'unknown';
-  const agentUrl =
-    NOOMA_AGENT_URL + '/' +
-    '?session=' + encodeURIComponent(env.NOOMA_TOKEN) +
-    '&meeting=' + encodeURIComponent(meetingId) +
-    '&debug';
+  const persona = customerConfig.persona || 'adam';
+  const reasoningEffort = customerConfig.reasoning_effort || DEFAULT_REASONING_EFFORT;
+  const tile = { kind: 'jpeg', b64_data: HERMES_TILE_JPEG_B64 };
 
-  // NOTE: Do NOT include automatic_audio_output — it conflicts with output_media
-  // per Recall.ai docs. The greeting will come from OpenAI Realtime once connected.
+  // NOTE: Do NOT include automatic_audio_output. It conflicts with output_media
+  // per Recall.ai docs. The spoken greeting comes from the MeetingBrain.
   const spawnPayload = {
     meeting_url: meetingUrl,
     bot_name: customerConfig.bot_name || BOT_DISPLAY_NAME,
     output_media: {
-      camera: {
-        kind: 'webpage',
-        config: { url: agentUrl },
+      audio: {
+        kind: 'openai',
+        config: { session: buildSession(personaInstructions(persona), reasoningEffort) },
       },
+    },
+    automatic_video_output: {
+      in_call_recording: tile,
+      in_call_not_recording: tile,
     },
     variant: {
       google_meet: 'web_4_core',
@@ -94,6 +103,7 @@ async function handleSpawn(request, env) {
     },
   };
 
+  const spawnedAtMs = Date.now();
   const recallResp = await fetch(RECALL_API_BASE + '/bot', {
     method: 'POST',
     headers: {
@@ -114,6 +124,21 @@ async function handleSpawn(request, env) {
     recallData = JSON.parse(recallBody);
   } catch {
     return json({ error: 'Recall.ai returned non-JSON' }, 502);
+  }
+
+  try {
+    await brainFor(env, recallData.id).start({
+      botId: recallData.id,
+      meetingId,
+      meetingUrl,
+      persona,
+      reasoningEffort,
+      spawnedAtMs,
+    });
+  } catch (e) {
+    // A bot without a brain would sit silent in the meeting, so pull it out.
+    await recallLeave(env, recallData.id);
+    return json({ error: 'Hermes could not start: ' + e.message }, 502);
   }
 
   return json({
@@ -138,6 +163,22 @@ async function handleLeave(request, env) {
   const botId = body.bot_id;
   if (!botId) return json({ error: 'Missing bot_id' }, 400);
 
+  await recallLeave(env, botId);
+
+  try {
+    await brainFor(env, botId).stop();
+  } catch (e) {
+    // Best effort: the brain also notices the bot leaving on its own.
+  }
+
+  return json({ status: 'left', bot_id: botId });
+}
+
+function brainFor(env, botId) {
+  return env.MEETING_BRAIN.get(env.MEETING_BRAIN.idFromName(botId));
+}
+
+async function recallLeave(env, botId) {
   try {
     await fetch(RECALL_API_BASE + '/bot/' + botId + '/leave_call', {
       method: 'POST',
@@ -149,8 +190,6 @@ async function handleLeave(request, env) {
   } catch (e) {
     // Best effort
   }
-
-  return json({ status: 'left', bot_id: botId });
 }
 
 function extractBearerToken(request) {
