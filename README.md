@@ -27,7 +27,7 @@ Each API key in the `HERMES_API_KEYS` KV namespace maps to a JSON config:
 { "name": "Adam Higdon", "bot_name": "Hermes", "persona": "nooma", "reasoning_effort": "low" }
 ```
 
-- `persona`: `adam` (default, Adobe/Matador context) or `nooma` (NOOMA Engineering client calls)
+- `persona`: `adam` (default, Adobe/Matador context), `nooma` (NOOMA Engineering client calls), or `matador` (calls with Nick Cohen's Matador team)
 - `reasoning_effort`: `minimal`, `low` (default), `medium`, `high`, `xhigh`
 
 Persona prompts live in `hermes-api/src/personas.js`.

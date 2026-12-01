@@ -77,7 +77,7 @@ MeetingBrain (Durable Object, hermes-api/src/brain.js), one per bot
 | `index.js` | HTTP routes `/health`, `/spawn`, `/leave`; builds the Recall bot request |
 | `brain.js` | `MeetingBrain` Durable Object: OpenAI control socket, gating, tools, transcripts, rollover |
 | `session.js` | OpenAI Realtime session settings (model `gpt-realtime-2.1`, voice, turn detection, tool schemas) |
-| `personas.js` | Persona prompts (`adam`, `nooma`) plus shared meeting rules |
+| `personas.js` | Persona prompts (`adam`, `nooma`, `matador`) plus shared meeting rules |
 | `wake.js` | "Hermes" wake word and "Hermes, stop" matching |
 | `hermesTile.js` | Base64 JPEG shown as Hermes's video tile (source: `hermes-api/assets/hermes_tile.jpg`) |
 
@@ -191,17 +191,25 @@ No backend changes were needed.
 
 ---
 
-## Next task: Matador persona (needs a plan and Adam's OK)
+## Next task: Matador persona (in progress, approved by Adam)
 
-Adam wants a dedicated Matador Hermes for calls with Nick Cohen, once NOOMA
-Hermes works live through the extension.
+A dedicated Matador Hermes for calls with Nick Cohen and his staff.
 
-- A `matador` persona brief in `hermes-api/src/personas.js`, focused on Matador
-  and the work with Nick, without the Adobe details in the `adam` persona.
-- A new API key in KV `HERMES_API_KEYS` mapped to `{ "persona": "matador", ... }`.
-- One more entry in the extension popup. No extension changes needed.
-- Stopgap until then: Adam's original key (the `adam` persona) already knows
-  Matador, the CallRail work, and Nick, but it also knows his Adobe role.
+- Done: the `matador` brief in `hermes-api/src/personas.js`, on `phase2`
+  (staging). Matador is Nick's SEO agency for law firms (websites, Google
+  rankings, AI search, intake and lead handling). Matador AI Visibility is
+  white-labeled Faneros. Adam built their CallRail call intelligence dashboard
+  (about 230 law firm clients) and Matador Leads. Hermes addresses "the
+  Matador team" until someone's name comes up.
+- Remaining:
+  1. Adam adds a key to KV `HERMES_API_KEYS` with the value
+     `{ "name": "Adam Higdon", "bot_name": "Hermes", "persona": "matador", "reasoning_effort": "low" }`.
+  2. Test on staging: `POST /spawn` on `hermes-api-staging` with that key.
+  3. Fast-forward `main` and run the deploy workflow on `main` (production).
+  4. Adam adds "Matador" in the extension popup. No extension changes needed.
+- Open question: what Matador Leads does. The brief only names it for now.
+- Stopgap until production: Adam's original key (the `adam` persona) already
+  knows Matador, the CallRail work, and Nick, but it also knows his Adobe role.
 
 ---
 
