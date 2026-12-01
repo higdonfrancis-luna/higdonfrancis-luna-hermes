@@ -1,0 +1,13 @@
+// hermes-api: Chrome extension backend (auth + Recall.ai bot spawn).
+// Mirrors the settings of the Worker deployed from the Cloudflare dashboard.
+{
+  "name": "hermes-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "keep_vars": true,
+  "kv_namespaces": [
+    { "binding": "HERMES_API_KEYS", "id": "1a141c5036154c459fdc789c5d27812b" }
+  ]
+  // Secrets (set by the deploy workflow, never committed): NOOMA_TOKEN, RECALL_API_KEY
+}
