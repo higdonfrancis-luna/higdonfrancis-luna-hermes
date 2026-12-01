@@ -45,9 +45,8 @@ Hermes v3 is live in production and was tested end to end on 2026-12-01:
   adam@nooma.engineering.
 
 **Chrome extension v2** (the "Bring in Hermes" button in Meet) is built in
-`chrome-extension/` on `phase2` and passed automated browser tests on
-2026-12-01. Next step: Adam's first live test in his NOOMA Chrome profile with
-the NOOMA key. See "Chrome extension v2" below.
+`chrome-extension/` and passed Adam's live test with the NOOMA persona on
+2026-12-01. See "Chrome extension v2" below.
 
 ---
 
@@ -163,7 +162,8 @@ never stored in the repo.
 
 ## Chrome extension v2 (built 2026-12-01)
 
-Built to the approved spec in `chrome-extension/` and committed to `phase2`.
+Built to the approved spec in `chrome-extension/`; passed Adam's live test in
+his NOOMA Chrome profile on 2026-12-01.
 Adam installs it with "Load unpacked" in his NOOMA Chrome profile (signed in as
 adam@nooma.engineering); install and update steps are in
 `chrome-extension/README.md`. Chrome Web Store publishing is optional and later.
@@ -187,7 +187,7 @@ No backend changes were needed.
 - **Tested** in headless Chromium with Playwright: the unpacked extension on a
   stand-in Meet page with a strict Google-style CSP and Trusted Types, with
   hermes-api mocked through `context.route` (which also intercepts the service
-  worker's requests). The first live test is Adam's.
+  worker's requests). Adam's live test in Meet passed on 2026-12-01.
 
 ---
 
