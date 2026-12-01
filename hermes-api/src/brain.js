@@ -228,7 +228,43 @@ export class MeetingBrain extends DurableObject {
         return event.call_id;
       }
     }
+    await this.logDiscoveryDebug();
     return null;
+  }
+
+  // TEMPORARY DIAGNOSTIC: logs Recall's OpenAI-related entries for this bot
+  // while the call ID isn't found. Remove once the cause is fixed.
+  async logDiscoveryDebug() {
+    const m = this.meeting;
+    m.debugPolls = (m.debugPolls || 0) + 1;
+    if (m.debugPolls !== 1 && m.debugPolls % 10 !== 0) return;
+    let entries;
+    try {
+      const result = await this.recall('POST', 'logs', {
+        filters: { bot_id: { equals: [m.botId] } },
+        search: 'openai',
+        start_time: m.discoverFromMs,
+        end_time: Date.now(),
+        time_order: 'desc',
+        limit: 10,
+      });
+      entries = (result?.events || []).map((e) => {
+        const { bot, request_payload, ...rest } = e || {};
+        return JSON.stringify(rest).slice(0, 700);
+      });
+    } catch (e) {
+      entries = ['lookup error: ' + e.message];
+    }
+    let status = null;
+    try {
+      const bot = await this.recall('GET', `bot/${m.botId}/`);
+      const changes = bot?.status_changes || [];
+      const last = changes[changes.length - 1];
+      status = `${bot?.status?.code || last?.code} ${last?.sub_code || ''} ${last?.message || ''}`.trim();
+    } catch (e) {
+      status = 'error: ' + e.message;
+    }
+    log('discovery_debug', { polls: m.debugPolls, botStatus: status, openaiEntries: entries });
   }
 
   async connect(callId) {
