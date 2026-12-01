@@ -18,13 +18,15 @@ const RECALL_API_BASE = 'https://us-west-2.recall.ai/api/v1';
 const OPENAI_CONTROL_URL = 'https://api.openai.com/v1/realtime';
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
 
-// Web search runs on OpenAI's Responses API web_search tool, with low effort
-// and low search context to keep spoken lookups quick.
+// Web search runs on OpenAI's Responses API web_search tool with low search
+// context and the fastest reasoning effort the model accepts, to keep spoken
+// lookups quick.
 const SEARCH_MODEL = 'gpt-6.2-astra';
+const SEARCH_EFFORTS = ['minimal', 'low'];
 const SEARCH_TIMEOUT_MS = 20000;
 const SEARCH_MAX_SOURCES = 3;
 const SEARCH_INSTRUCTIONS =
-  'You are a research helper for a voice assistant in a live meeting. Answer the question in two to four short, plain sentences that sound natural when spoken. No markdown, no lists, no URLs in the text. If sources disagree or the answer is uncertain, say so briefly.';
+  'You are a research helper for a voice assistant in a live meeting, so speed matters. One quick search is usually enough. Answer the question in two to four short, plain sentences that sound natural when spoken. No markdown, no lists, no URLs in the text. If sources disagree or the answer is uncertain, say so briefly.';
 
 // Recall sends one mixed audio stream, so speakers can't be told apart.
 // Same label the nooma-agent page used, which the recap prompt expects.
@@ -571,8 +573,23 @@ export class MeetingBrain extends DurableObject {
     this.send({ type: 'response.create', response: {} });
   }
 
+  // Try the fastest reasoning effort first. If the model rejects it, fall
+  // back to the next one and remember that for the rest of this meeting.
   async webSearch(query) {
     const started = Date.now();
+    while (true) {
+      const effort = SEARCH_EFFORTS[this.searchEffortIndex || 0];
+      const result = await this.webSearchOnce(query, effort, started);
+      if (result.retryWithSlowerEffort && (this.searchEffortIndex || 0) < SEARCH_EFFORTS.length - 1) {
+        this.searchEffortIndex = (this.searchEffortIndex || 0) + 1;
+        continue;
+      }
+      delete result.retryWithSlowerEffort;
+      return result;
+    }
+  }
+
+  async webSearchOnce(query, effort, started) {
     try {
       const resp = await fetch(OPENAI_RESPONSES_URL, {
         method: 'POST',
@@ -581,7 +598,7 @@ export class MeetingBrain extends DurableObject {
           model: SEARCH_MODEL,
           instructions: SEARCH_INSTRUCTIONS,
           input: query,
-          reasoning: { effort: 'low' },
+          reasoning: { effort },
           tools: [
             {
               type: 'web_search',
@@ -596,10 +613,15 @@ export class MeetingBrain extends DurableObject {
             },
           ],
           tool_choice: 'required',
-          max_output_tokens: 800,
+          max_output_tokens: 400,
         }),
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
+      if (resp.status === 400) {
+        const detail = (await resp.text()).slice(0, 200);
+        log('web_search_effort_rejected', { effort, detail });
+        return { ok: false, error: 'search failed', retryWithSlowerEffort: true };
+      }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
       const data = await resp.json();
       const parts = (data.output || [])
@@ -615,7 +637,7 @@ export class MeetingBrain extends DurableObject {
         sources.push({ title: a.title || a.url, url: a.url });
         if (sources.length >= SEARCH_MAX_SOURCES) break;
       }
-      log('web_search', { ms: Date.now() - started, sources: sources.length });
+      log('web_search', { ms: Date.now() - started, effort, sources: sources.length });
       if (!answer) return { ok: false, error: 'no answer found' };
       return { ok: true, answer, sources };
     } catch (e) {
