@@ -13,6 +13,8 @@ Zoom, or Teams, listens, and answers out loud when someone says "Hermes".
    - answers only when addressed as "Hermes" (and stops on "Hermes, stop")
    - announces itself on join, out loud and in chat
    - posts chat messages and leaves the call when asked
+   - searches the web when asked about things it doesn't know (OpenAI
+     Responses API `web_search`), speaks a short answer, and can post sources to chat
    - streams transcript turns to `nooma-transcripts` for the recap email
    - rolls over to a fresh OpenAI session before the 60-minute limit
    - logs per-answer latency (`"hermes":"latency"` in Workers logs)

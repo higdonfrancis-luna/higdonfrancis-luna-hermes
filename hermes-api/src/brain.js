@@ -16,6 +16,15 @@ import { isAddressedToHermes, isStopCommand } from './wake.js';
 
 const RECALL_API_BASE = 'https://us-west-2.recall.ai/api/v1';
 const OPENAI_CONTROL_URL = 'https://api.openai.com/v1/realtime';
+const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
+
+// Web search runs on OpenAI's Responses API web_search tool, with low effort
+// and low search context to keep spoken lookups quick.
+const SEARCH_MODEL = 'gpt-6.2-astra';
+const SEARCH_TIMEOUT_MS = 20000;
+const SEARCH_MAX_SOURCES = 3;
+const SEARCH_INSTRUCTIONS =
+  'You are a research helper for a voice assistant in a live meeting. Answer the question in two to four short, plain sentences that sound natural when spoken. No markdown, no lists, no URLs in the text. If sources disagree or the answer is uncertain, say so briefly.';
 
 // Recall sends one mixed audio stream, so speakers can't be told apart.
 // Same label the nooma-agent page used, which the recap prompt expects.
@@ -520,6 +529,22 @@ export class MeetingBrain extends DurableObject {
       } else {
         output = { ok: false, error: 'empty message' };
       }
+    } else if (name === 'web_search') {
+      let params = {};
+      try {
+        params = JSON.parse(args || '{}');
+      } catch {
+        // fall through with no query
+      }
+      const query = String(params.query || '').trim();
+      output = query ? await this.webSearch(query) : { ok: false, error: 'empty query' };
+      if (output.ok && params.post_sources_to_chat && output.sources.length) {
+        const links = output.sources.map((s) => `${s.title}: ${s.url}`).join('\n');
+        await this.runJob({ kind: 'chat', message: `Sources:\n${links}` });
+      }
+      this.sendToolOutput(callId, output);
+      this.speakToolResult();
+      return;
     } else if (name === 'leave_meeting') {
       await this.runJob({ kind: 'chat', message: 'Hermes is leaving the call. Thanks, everyone!' });
       await this.recall('POST', `bot/${this.meeting.botId}/leave_call/`);
@@ -538,6 +563,65 @@ export class MeetingBrain extends DurableObject {
       type: 'conversation.item.create',
       item: { type: 'function_call_output', call_id: callId, output: JSON.stringify(output) },
     });
+  }
+
+  // After a lookup, Hermes needs a new turn to speak the result.
+  speakToolResult() {
+    this.responseInFlight = true;
+    this.send({ type: 'response.create', response: {} });
+  }
+
+  async webSearch(query) {
+    const started = Date.now();
+    try {
+      const resp = await fetch(OPENAI_RESPONSES_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: SEARCH_MODEL,
+          instructions: SEARCH_INSTRUCTIONS,
+          input: query,
+          reasoning: { effort: 'low' },
+          tools: [
+            {
+              type: 'web_search',
+              search_context_size: 'low',
+              user_location: {
+                type: 'approximate',
+                country: 'US',
+                city: 'Chicago',
+                region: 'Illinois',
+                timezone: 'America/Chicago',
+              },
+            },
+          ],
+          tool_choice: 'required',
+          max_output_tokens: 800,
+        }),
+        signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+      const data = await resp.json();
+      const parts = (data.output || [])
+        .filter((item) => item.type === 'message')
+        .flatMap((item) => item.content || [])
+        .filter((c) => c.type === 'output_text');
+      const answer = parts.map((c) => c.text).join(' ').trim();
+      const seen = new Set();
+      const sources = [];
+      for (const a of parts.flatMap((c) => c.annotations || [])) {
+        if (a.type !== 'url_citation' || !a.url || seen.has(a.url)) continue;
+        seen.add(a.url);
+        sources.push({ title: a.title || a.url, url: a.url });
+        if (sources.length >= SEARCH_MAX_SOURCES) break;
+      }
+      log('web_search', { ms: Date.now() - started, sources: sources.length });
+      if (!answer) return { ok: false, error: 'no answer found' };
+      return { ok: true, answer, sources };
+    } catch (e) {
+      log('web_search_error', { ms: Date.now() - started, message: e.message });
+      return { ok: false, error: 'search failed' };
+    }
   }
 
   // ───────────── HTTP helpers ─────────────

@@ -23,6 +23,24 @@ export const TOOLS = [
   },
   {
     type: 'function',
+    name: 'web_search',
+    description:
+      'Search the web for current or factual information you do not already know: news, companies, people, products, prices, recent events. Say a short preamble like "Let me look that up" before calling it.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'A clear, specific search question.' },
+        post_sources_to_chat: {
+          type: 'boolean',
+          description: 'True only if someone asked for links or sources in the chat.',
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
     name: 'leave_meeting',
     description: 'Leave the meeting. Use only when someone explicitly asks Hermes to leave or drop off the call.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
