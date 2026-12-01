@@ -1,0 +1,51 @@
+# Deploys hermes-api to Cloudflare Workers.
+#
+# - Push to the phase2 branch  -> deploys the staging Worker (hermes-api-staging)
+# - Manual run ("Run workflow") -> deploys whichever branch you pick;
+#   main deploys production (hermes-api), any other branch deploys staging.
+#
+# Production never deploys on a plain push, so live Hermes only changes
+# when you deliberately run this workflow on main.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN  "Edit Cloudflare Workers" token for this account
+#   RECALL_API_KEY        Recall.ai API key (us-west-2 workspace)
+#   OPENAI_API_KEY        OpenAI key from the same project saved in Recall
+#   NOOMA_TOKEN           Shared token accepted by nooma-transcripts
+
+name: Deploy hermes-api
+
+on:
+  push:
+    branches: [phase2]
+    paths:
+      - "hermes-api/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d1a509c436effca0b0181836b2473e9d
+          wranglerVersion: "4"
+          workingDirectory: hermes-api
+          environment: ${{ github.ref_name == 'main' && '' || 'staging' }}
+          secrets: |
+            RECALL_API_KEY
+            OPENAI_API_KEY
+            NOOMA_TOKEN
+        env:
+          RECALL_API_KEY: ${{ secrets.RECALL_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          NOOMA_TOKEN: ${{ secrets.NOOMA_TOKEN }}
