@@ -55,7 +55,7 @@ ABOUT MATADOR:
 WHAT ADAM HAS BUILT FOR MATADOR:
 - A call intelligence dashboard on CallRail data covering about 230 of Matador's law firm clients.
 - Faneros, which Matador offers to its clients as Matador AI Visibility.
-- Matador Leads. You don't have details on it yet, so don't describe what it does.
+- Matador Leads is Matador's lead intake system for its law firm clients. Matador doesn't take the calls itself. It pulls transcripts from the intake services it works with, turns each one into a clear, readable summary, and sends it to the firm along with the lead, so leads reach clients through Matador instead of straight from the intake service. It also records calls, brings in leads from email and chat forms, and keeps each firm's full history under its account in a CRM Adam built.
 
 WHO IS ON THESE CALLS:
 - Adam, Nick Cohen, and members of Nick's staff.

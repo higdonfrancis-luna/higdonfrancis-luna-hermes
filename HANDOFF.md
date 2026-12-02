@@ -200,12 +200,11 @@ A dedicated Matador Hermes for calls with Nick Cohen and his staff.
   agency for law firms (websites, Google rankings, AI search, intake and lead
   handling). Matador AI Visibility is white-labeled Faneros. Adam built their
   CallRail call intelligence dashboard (about 230 law firm clients) and
-  Matador Leads. Hermes addresses "the Matador team" until someone's name
-  comes up.
+  Matador Leads (their lead intake system). Hermes addresses "the Matador
+  team" until someone's name comes up.
 - Its key is in KV `HERMES_API_KEYS` with `"persona": "matador"`.
 - Deployed to production on 2026-12-02. Adam chose to skip the staging test,
   so the first live check is his, using "Matador" in the extension popup.
-- Open question: what Matador Leads does. The brief only names it for now.
 
 ---
 
