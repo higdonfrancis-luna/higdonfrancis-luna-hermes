@@ -154,9 +154,10 @@ Each API key in KV maps to a config like:
 ```json
 { "name": "Adam Higdon", "bot_name": "Hermes", "persona": "nooma", "reasoning_effort": "low" }
 ```
-Two keys exist today: one for the **NOOMA** persona (client and prospect calls)
-and Adam's original key (**Adobe/Matador** context). Adam has both keys. They are
-never stored in the repo.
+Three keys exist today: **NOOMA** (`nooma`, client and prospect calls),
+**Matador** (`matador`, calls with Nick Cohen's team), and Adam's original key
+(no persona, so it gets `adam`: Adobe/Matador context). Adam has all three. They
+are never stored in the repo.
 
 ---
 
@@ -191,25 +192,20 @@ No backend changes were needed.
 
 ---
 
-## Next task: Matador persona (in progress, approved by Adam)
+## Matador persona (deployed 2026-12-02)
 
 A dedicated Matador Hermes for calls with Nick Cohen and his staff.
 
-- Done: the `matador` brief in `hermes-api/src/personas.js`, on `phase2`
-  (staging). Matador is Nick's SEO agency for law firms (websites, Google
-  rankings, AI search, intake and lead handling). Matador AI Visibility is
-  white-labeled Faneros. Adam built their CallRail call intelligence dashboard
-  (about 230 law firm clients) and Matador Leads. Hermes addresses "the
-  Matador team" until someone's name comes up.
-- Remaining:
-  1. Adam adds a key to KV `HERMES_API_KEYS` with the value
-     `{ "name": "Adam Higdon", "bot_name": "Hermes", "persona": "matador", "reasoning_effort": "low" }`.
-  2. Test on staging: `POST /spawn` on `hermes-api-staging` with that key.
-  3. Fast-forward `main` and run the deploy workflow on `main` (production).
-  4. Adam adds "Matador" in the extension popup. No extension changes needed.
+- The `matador` brief in `hermes-api/src/personas.js`: Matador is Nick's SEO
+  agency for law firms (websites, Google rankings, AI search, intake and lead
+  handling). Matador AI Visibility is white-labeled Faneros. Adam built their
+  CallRail call intelligence dashboard (about 230 law firm clients) and
+  Matador Leads. Hermes addresses "the Matador team" until someone's name
+  comes up.
+- Its key is in KV `HERMES_API_KEYS` with `"persona": "matador"`.
+- Deployed to production on 2026-12-02. Adam chose to skip the staging test,
+  so the first live check is his, using "Matador" in the extension popup.
 - Open question: what Matador Leads does. The brief only names it for now.
-- Stopgap until production: Adam's original key (the `adam` persona) already
-  knows Matador, the CallRail work, and Nick, but it also knows his Adobe role.
 
 ---
 
